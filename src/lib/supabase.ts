@@ -39,7 +39,34 @@ const nextPublicKey =
 export const SUPABASE_URL = resolveValidUrl(viteUrl, nextPublicUrl);
 export const SUPABASE_PUBLISHABLE_KEY = resolveValidKey(viteKey, nextPublicKey);
 
+// Cap every Supabase HTTP request so a slow or unreachable backend can never
+// leave the UI waiting indefinitely. The app already renders from local data
+// first, so a timed-out sync simply falls back to that data.
+const SUPABASE_REQUEST_TIMEOUT_MS = 12000;
+
+const fetchWithTimeout: typeof fetch = (input, init = {}) => {
+  if (typeof AbortController === 'undefined') {
+    return fetch(input, init);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SUPABASE_REQUEST_TIMEOUT_MS);
+  const outerSignal = init.signal;
+  if (outerSignal) {
+    if (outerSignal.aborted) {
+      controller.abort();
+    } else {
+      outerSignal.addEventListener('abort', () => controller.abort(), { once: true });
+    }
+  }
+  return fetch(input, { ...init, signal: controller.signal }).finally(() =>
+    clearTimeout(timer)
+  );
+};
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  global: {
+    fetch: fetchWithTimeout,
+  },
   realtime: {
     params: {
       eventsPerSecond: 10,

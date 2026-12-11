@@ -89,13 +89,39 @@ function loadInitialState(): PersistedState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as PersistedState;
-      if (parsed && Array.isArray(parsed.drivers) && parsed.settings) {
+      if (
+        parsed &&
+        Array.isArray(parsed.drivers) &&
+        parsed.drivers.length > 0 &&
+        parsed.settings &&
+        typeof parsed.settings === 'object'
+      ) {
+        // Fill in any field missing from older/partial saves so the first
+        // render can never crash (a crash here leaves a blank page).
         return {
-          ...parsed,
+          drivers: parsed.drivers,
+          completedTrips: Array.isArray(parsed.completedTrips)
+            ? parsed.completedTrips
+            : INITIAL_COMPLETED_TRIPS,
+          transactions: Array.isArray(parsed.transactions)
+            ? parsed.transactions
+            : INITIAL_TRANSACTIONS,
           settings: {
             ...INITIAL_SETTINGS,
             ...parsed.settings,
           },
+          openRequests: Array.isArray(parsed.openRequests)
+            ? parsed.openRequests
+            : INITIAL_OPEN_REQUESTS,
+          passengerActiveRequest: parsed.passengerActiveRequest ?? null,
+          passengerOffers: Array.isArray(parsed.passengerOffers)
+            ? parsed.passengerOffers
+            : [],
+          selectedDriverId:
+            typeof parsed.selectedDriverId === 'string' &&
+            parsed.drivers.some((d) => d?.id === parsed.selectedDriverId)
+              ? parsed.selectedDriverId
+              : parsed.drivers[0].id,
         };
       }
     }
